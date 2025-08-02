@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ambient Sound Mixer - Demo</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <h1 class="app-title">
+                <span class="title-icon">🌿</span>
+                Ambient Sound Mixer
+                <span style="font-size: 0.8rem; color: var(--text-secondary);">(Demo Mode)</span>
+            </h1>
+            <div class="header-controls">
+                <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+                    <span class="theme-icon">🌙</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="controls-section">
+                <div class="global-controls">
+                    <button class="btn btn-primary" id="randomMix">
+                        <span class="btn-icon">🎲</span>
+                        Random Mix
+                    </button>
+                    <button class="btn btn-secondary" id="muteAll">
+                        <span class="btn-icon">🔇</span>
+                        Mute All
+                    </button>
+                    <button class="btn btn-secondary" id="resetAll">
+                        <span class="btn-icon">🔄</span>
+                        Reset
+                    </button>
+                </div>
+                
+                <div class="timer-section">
+                    <label for="timerInput" class="timer-label">Auto-stop timer (minutes):</label>
+                    <input type="number" id="timerInput" class="timer-input" min="1" max="120" value="30">
+                    <button class="btn btn-small" id="startTimer">Start Timer</button>
+                    <button class="btn btn-small" id="stopTimer">Stop Timer</button>
+                </div>
+            </div>
+
+            <div class="sounds-grid" id="soundsGrid">
+                <!-- Sound controls will be generated dynamically -->
+            </div>
+
+            <div class="favorites-section">
+                <div class="favorites-controls">
+                    <input type="text" id="mixName" class="mix-name-input" placeholder="Enter mix name...">
+                    <button class="btn btn-primary" id="saveMix">Save Mix</button>
+                    <select id="loadMix" class="load-mix-select">
+                        <option value="">Load saved mix...</option>
+                    </select>
+                </div>
+            </div>
+        </main>
+
+        <footer class="app-footer">
+            <p>Create your perfect ambient environment</p>
+            <p style="font-size: 0.8rem; margin-top: 0.5rem; color: var(--text-secondary);">
+                Demo mode - using generated tones instead of actual sound files
+            </p>
+        </footer>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // Demo version with generated tones
+        class AmbientSoundMixerDemo {
+            constructor() {
+                this.sounds = {};
+                this.audioContext = null;
+                this.masterGain = null;
+                this.timer = null;
+                this.timerInterval = null;
+                this.isDarkTheme = false;
+                
+                // Demo sound configuration with generated tones
+                this.soundConfig = [
+                    {
+                        id: 'rain',
+                        name: 'Rain',
+                        description: 'Gentle rainfall sounds (demo tone)',
+                        icon: '🌧️',
+                        frequency: 200
+                    },
+                    {
+                        id: 'thunder',
+                        name: 'Thunder',
+                        description: 'Distant thunder and lightning (demo tone)',
+                        icon: '⚡',
+                        frequency: 80
+                    },
+                    {
+                        id: 'fireplace',
+                        name: 'Fireplace',
+                        description: 'Crackling fire sounds (demo tone)',
+                        icon: '🔥',
+                        frequency: 150
+                    },
+                    {
+                        id: 'ocean',
+                        name: 'Ocean Waves',
+                        description: 'Calming ocean waves (demo tone)',
+                        icon: '🌊',
+                        frequency: 120
+                    },
+                    {
+                        id: 'birds',
+                        name: 'Birds Chirping',
+                        description: 'Morning bird songs (demo tone)',
+                        icon: '🐦',
+                        frequency: 800
+                    },
+                    {
+                        id: 'wind',
+                        name: 'Wind',
+                        description: 'Gentle wind through trees (demo tone)',
+                        icon: '💨',
+                        frequency: 300
+                    },
+                    {
+                        id: 'forest',
+                        name: 'Forest Ambiance',
+                        description: 'Peaceful forest sounds (demo tone)',
+                        icon: '🌲',
+                        frequency: 180
+                    }
+                ];
+
+                this.init();
+            }
+
+            async init() {
+                try {
+                    await this.initAudioContext();
+                    this.loadThemePreference();
+                    this.generateSoundCards();
+                    this.loadSavedVolumes();
+                    this.setupEventListeners();
+                    this.loadSavedMixes();
+                    console.log('Ambient Sound Mixer Demo initialized successfully');
+                } catch (error) {
+                    console.error('Failed to initialize:', error);
+                    this.showNotification('Failed to initialize audio system', 'error');
+                }
+            }
+
+            async initAudioContext() {
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                this.masterGain = this.audioContext.createGain();
+                this.masterGain.connect(this.audioContext.destination);
+                
+                document.addEventListener('click', () => {
+                    if (this.audioContext.state === 'suspended') {
+                        this.audioContext.resume();
+                    }
+                }, { once: true });
+            }
+
+            generateSoundCards() {
+                const soundsGrid = document.getElementById('soundsGrid');
+                soundsGrid.innerHTML = '';
+
+                this.soundConfig.forEach(config => {
+                    const soundCard = this.createSoundCard(config);
+                    soundsGrid.appendChild(soundCard);
+                });
+            }
+
+            createSoundCard(config) {
+                const card = document.createElement('div');
+                card.className = 'sound-card';
+                card.dataset.soundId = config.id;
+
+                card.innerHTML = `
+                    <div class="sound-header">
+                        <div class="sound-icon">${config.icon}</div>
+                        <div class="sound-info">
+                            <div class="sound-name">${config.name}</div>
+                            <div class="sound-description">${config.description}</div>
+                        </div>
+                        <div class="sound-toggle" data-sound-id="${config.id}"></div>
+                    </div>
+                    <div class="volume-control">
+                        <div class="volume-label">
+                            <span>Volume</span>
+                            <span class="volume-value" data-sound-id="${config.id}">50%</span>
+                        </div>
+                        <input type="range" 
+                               class="volume-slider" 
+                               data-sound-id="${config.id}"
+                               min="0" 
+                               max="100" 
+                               value="50"
+                               step="1">
+                    </div>
+                `;
+
+                return card;
+            }
+
+            setupEventListeners() {
+                document.getElementById('themeToggle').addEventListener('click', () => {
+                    this.toggleTheme();
+                });
+
+                document.getElementById('randomMix').addEventListener('click', () => {
+                    this.createRandomMix();
+                });
+
+                document.getElementById('muteAll').addEventListener('click', () => {
+                    this.muteAllSounds();
+                });
+
+                document.getElementById('resetAll').addEventListener('click', () => {
+                    this.resetAllSounds();
+                });
+
+                document.getElementById('startTimer').addEventListener('click', () => {
+                    this.startTimer();
+                });
+
+                document.getElementById('stopTimer').addEventListener('click', () => {
+                    this.stopTimer();
+                });
+
+                document.getElementById('saveMix').addEventListener('click', () => {
+                    this.saveCurrentMix();
+                });
+
+                document.getElementById('loadMix').addEventListener('change', (e) => {
+                    if (e.target.value) {
+                        this.loadMix(e.target.value);
+                    }
+                });
+
+                document.getElementById('soundsGrid').addEventListener('click', (e) => {
+                    if (e.target.classList.contains('sound-toggle')) {
+                        const soundId = e.target.dataset.soundId;
+                        this.toggleSound(soundId);
+                    }
+                });
+
+                document.getElementById('soundsGrid').addEventListener('input', (e) => {
+                    if (e.target.classList.contains('volume-slider')) {
+                        const soundId = e.target.dataset.soundId;
+                        const volume = e.target.value;
+                        this.updateVolume(soundId, volume);
+                    }
+                });
+            }
+
+            createTone(frequency) {
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(frequency, this.audioContext.currentTime);
+                
+                // Add some variation to make it more interesting
+                oscillator.frequency.setValueAtTime(frequency * 0.98, this.audioContext.currentTime + 0.1);
+                oscillator.frequency.setValueAtTime(frequency * 1.02, this.audioContext.currentTime + 0.2);
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(this.masterGain);
+                
+                return { oscillator, gainNode };
+            }
+
+            async toggleSound(soundId) {
+                const config = this.soundConfig.find(s => s.id === soundId);
+                if (!config) return;
+
+                const toggle = document.querySelector(`[data-sound-id="${soundId}"].sound-toggle`);
+                const card = document.querySelector(`[data-sound-id="${soundId}"].sound-card`);
+                
+                if (!this.sounds[soundId]) {
+                    // Create new tone
+                    const { oscillator, gainNode } = this.createTone(config.frequency);
+                    
+                    this.sounds[soundId] = {
+                        oscillator,
+                        gainNode,
+                        isPlaying: false
+                    };
+                    
+                    this.playSound(soundId);
+                } else {
+                    if (this.sounds[soundId].isPlaying) {
+                        this.stopSound(soundId);
+                    } else {
+                        this.playSound(soundId);
+                    }
+                }
+
+                this.updateSoundUI(soundId);
+            }
+
+            playSound(soundId) {
+                const sound = this.sounds[soundId];
+                if (!sound || sound.isPlaying) return;
+
+                const volumeSlider = document.querySelector(`[data-sound-id="${soundId}"].volume-slider`);
+                const volume = volumeSlider ? volumeSlider.value / 100 : 0.5;
+                
+                sound.gainNode.gain.setValueAtTime(volume * 0.3, this.audioContext.currentTime); // Lower volume for demo
+                sound.oscillator.start();
+                sound.isPlaying = true;
+                
+                this.updateSoundUI(soundId);
+            }
+
+            stopSound(soundId) {
+                const sound = this.sounds[soundId];
+                if (!sound || !sound.isPlaying) return;
+
+                sound.gainNode.gain.setValueAtTime(sound.gainNode.gain.value, this.audioContext.currentTime);
+                sound.gainNode.gain.linearRampToValueAtTime(0, this.audioContext.currentTime + 0.5);
+                
+                setTimeout(() => {
+                    sound.oscillator.stop();
+                    sound.isPlaying = false;
+                    this.updateSoundUI(soundId);
+                }, 500);
+            }
+
+            updateVolume(soundId, volume) {
+                const sound = this.sounds[soundId];
+                if (!sound) return;
+
+                const volumeValue = (volume / 100) * 0.3; // Keep demo volume low
+                sound.gainNode.gain.setValueAtTime(volumeValue, this.audioContext.currentTime);
+                
+                const volumeDisplay = document.querySelector(`[data-sound-id="${soundId}"].volume-value`);
+                if (volumeDisplay) {
+                    volumeDisplay.textContent = `${volume}%`;
+                }
+                
+                this.saveVolume(soundId, volume);
+            }
+
+            updateSoundUI(soundId) {
+                const sound = this.sounds[soundId];
+                const toggle = document.querySelector(`[data-sound-id="${soundId}"].sound-toggle`);
+                const card = document.querySelector(`[data-sound-id="${soundId}"].sound-card`);
+                
+                if (sound && sound.isPlaying) {
+                    toggle.classList.add('active');
+                    card.classList.add('playing');
+                } else {
+                    toggle.classList.remove('active');
+                    card.classList.remove('playing');
+                }
+            }
+
+            createRandomMix() {
+                this.stopAllSounds();
+                
+                const numSounds = Math.floor(Math.random() * 3) + 2;
+                const shuffled = [...this.soundConfig].sort(() => Math.random() - 0.5);
+                const selectedSounds = shuffled.slice(0, numSounds);
+                
+                selectedSounds.forEach(config => {
+                    const randomVolume = Math.floor(Math.random() * 60) + 20;
+                    const volumeSlider = document.querySelector(`[data-sound-id="${config.id}"].volume-slider`);
+                    if (volumeSlider) {
+                        volumeSlider.value = randomVolume;
+                        this.updateVolume(config.id, randomVolume);
+                    }
+                    
+                    setTimeout(() => {
+                        this.toggleSound(config.id);
+                    }, Math.random() * 1000);
+                });
+                
+                this.showNotification(`Created random mix with ${numSounds} sounds`, 'success');
+            }
+
+            muteAllSounds() {
+                Object.keys(this.sounds).forEach(soundId => {
+                    if (this.sounds[soundId].isPlaying) {
+                        this.stopSound(soundId);
+                    }
+                });
+                this.showNotification('All sounds muted', 'success');
+            }
+
+            stopAllSounds() {
+                Object.keys(this.sounds).forEach(soundId => {
+                    if (this.sounds[soundId].isPlaying) {
+                        this.stopSound(soundId);
+                    }
+                });
+            }
+
+            resetAllSounds() {
+                this.stopAllSounds();
+                
+                this.soundConfig.forEach(config => {
+                    const volumeSlider = document.querySelector(`[data-sound-id="${config.id}"].volume-slider`);
+                    if (volumeSlider) {
+                        volumeSlider.value = 50;
+                        this.updateVolume(config.id, 50);
+                    }
+                });
+                
+                this.showNotification('All sounds reset', 'success');
+            }
+
+            startTimer() {
+                const timerInput = document.getElementById('timerInput');
+                const minutes = parseInt(timerInput.value) || 30;
+                
+                if (this.timerInterval) {
+                    clearInterval(this.timerInterval);
+                }
+                
+                this.timer = minutes * 60;
+                this.timerInterval = setInterval(() => {
+                    this.timer--;
+                    
+                    if (this.timer <= 0) {
+                        this.stopTimer();
+                        this.muteAllSounds();
+                        this.showNotification('Timer finished - all sounds stopped', 'success');
+                    }
+                }, 1000);
+                
+                this.showNotification(`Timer started for ${minutes} minutes`, 'success');
+            }
+
+            stopTimer() {
+                if (this.timerInterval) {
+                    clearInterval(this.timerInterval);
+                    this.timerInterval = null;
+                    this.timer = null;
+                    this.showNotification('Timer stopped', 'success');
+                }
+            }
+
+            saveCurrentMix() {
+                const mixName = document.getElementById('mixName').value.trim();
+                if (!mixName) {
+                    this.showNotification('Please enter a mix name', 'error');
+                    return;
+                }
+
+                const mix = {
+                    name: mixName,
+                    timestamp: Date.now(),
+                    sounds: {}
+                };
+
+                this.soundConfig.forEach(config => {
+                    const sound = this.sounds[config.id];
+                    const volumeSlider = document.querySelector(`[data-sound-id="${config.id}"].volume-slider`);
+                    
+                    mix.sounds[config.id] = {
+                        isPlaying: sound ? sound.isPlaying : false,
+                        volume: volumeSlider ? parseInt(volumeSlider.value) : 50
+                    };
+                });
+
+                const savedMixes = this.getSavedMixes();
+                savedMixes[mixName] = mix;
+                localStorage.setItem('ambientMixer_demo_mixes', JSON.stringify(savedMixes));
+                
+                this.loadSavedMixes();
+                this.showNotification(`Mix "${mixName}" saved successfully`, 'success');
+                document.getElementById('mixName').value = '';
+            }
+
+            loadMix(mixName) {
+                const savedMixes = this.getSavedMixes();
+                const mix = savedMixes[mixName];
+                
+                if (!mix) {
+                    this.showNotification('Mix not found', 'error');
+                    return;
+                }
+
+                this.stopAllSounds();
+
+                Object.keys(mix.sounds).forEach(soundId => {
+                    const soundData = mix.sounds[soundId];
+                    const volumeSlider = document.querySelector(`[data-sound-id="${soundId}"].volume-slider`);
+                    
+                    if (volumeSlider) {
+                        volumeSlider.value = soundData.volume;
+                        this.updateVolume(soundId, soundData.volume);
+                    }
+                    
+                    if (soundData.isPlaying) {
+                        setTimeout(() => {
+                            this.toggleSound(soundId);
+                        }, Math.random() * 500);
+                    }
+                });
+                
+                this.showNotification(`Loaded mix "${mixName}"`, 'success');
+            }
+
+            getSavedMixes() {
+                const saved = localStorage.getItem('ambientMixer_demo_mixes');
+                return saved ? JSON.parse(saved) : {};
+            }
+
+            loadSavedMixes() {
+                const savedMixes = this.getSavedMixes();
+                const select = document.getElementById('loadMix');
+                
+                select.innerHTML = '<option value="">Load saved mix...</option>';
+                
+                Object.keys(savedMixes).forEach(mixName => {
+                    const option = document.createElement('option');
+                    option.value = mixName;
+                    option.textContent = mixName;
+                    select.appendChild(option);
+                });
+            }
+
+            saveVolume(soundId, volume) {
+                const volumes = this.getSavedVolumes();
+                volumes[soundId] = volume;
+                localStorage.setItem('ambientMixer_demo_volumes', JSON.stringify(volumes));
+            }
+
+            loadSavedVolumes() {
+                const volumes = this.getSavedVolumes();
+                
+                this.soundConfig.forEach(config => {
+                    const savedVolume = volumes[config.id];
+                    if (savedVolume !== undefined) {
+                        const volumeSlider = document.querySelector(`[data-sound-id="${config.id}"].volume-slider`);
+                        if (volumeSlider) {
+                            volumeSlider.value = savedVolume;
+                            this.updateVolume(config.id, savedVolume);
+                        }
+                    }
+                });
+            }
+
+            getSavedVolumes() {
+                const saved = localStorage.getItem('ambientMixer_demo_volumes');
+                return saved ? JSON.parse(saved) : {};
+            }
+
+            toggleTheme() {
+                this.isDarkTheme = !this.isDarkTheme;
+                document.documentElement.setAttribute('data-theme', this.isDarkTheme ? 'dark' : 'light');
+                
+                const themeIcon = document.querySelector('.theme-icon');
+                themeIcon.textContent = this.isDarkTheme ? '☀️' : '🌙';
+                
+                localStorage.setItem('ambientMixer_demo_theme', this.isDarkTheme ? 'dark' : 'light');
+            }
+
+            loadThemePreference() {
+                const savedTheme = localStorage.getItem('ambientMixer_demo_theme');
+                this.isDarkTheme = savedTheme === 'dark';
+                
+                if (this.isDarkTheme) {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                    const themeIcon = document.querySelector('.theme-icon');
+                    themeIcon.textContent = '☀️';
+                }
+            }
+
+            showNotification(message, type = 'success') {
+                const notification = document.getElementById('notification');
+                notification.textContent = message;
+                notification.className = `notification ${type} show`;
+                
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                }, 3000);
+            }
+        }
+
+        // Initialize the demo application
+        document.addEventListener('DOMContentLoaded', () => {
+            new AmbientSoundMixerDemo();
+        });
+    </script>
+</body>
+</html> 
